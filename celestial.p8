@@ -1,11 +1,11 @@
 pico-8 cartridge // http://www.pico-8.com
 version 43
 __lua__
--- celestial 1.0
--- bY aETHERPIXEL
+-- [init]
+-- celestial V1.0.1
 local _g,_pal=_ENV,pal
 function _init()
-	cartdata"celestial_v1"--save data
+	cartdata"aethers_celestial"--save data
 	poke(0x5f2d,1)--devkit
 	poke(0x5f36,0x40)--no text scroll
 	connected_rooms,do_outlines=false
@@ -127,8 +127,7 @@ function set_checkpoint()
 	if (plr) chkp,_ticks,_rticks=tbl_copy(obj),ticks,rticks
 end
 -->8
--- [update loop]
-
+-- [update]
 function _update()
 	--get controls & player input
 	for name,sdl in pairs(ctrls) do
@@ -156,12 +155,6 @@ function _update()
 	end
 	--impact frames
 	if (impact_frms>=1) impact_frms-=1 return
-	--room restart
-	if restart_delay==.5 then
-		death_parts,bg_idx,death={},bg_idx or 1
-		load_room(roomid,true)
-	end
-	restart_delay=max(restart_delay-.5)
 	--timescale & update
 	time_acum+=timescale
 	while time_acum>=1 do
@@ -179,6 +172,12 @@ function _update()
 		--variable counters
 		ui_timer,sfx_timer=max(ui_timer-1),max(sfx_timer-1)
 		zoom_scale+=target_zs-zoom_scale>>3
+		--room restart
+		if restart_delay==.5 then
+			death_parts,bg_idx,death={},bg_idx or 1
+			load_room(roomid,true)
+		end
+		restart_delay=max(restart_delay-.5)
 		--update objects
 		for _ENV in all(obj) do
 			(class.update or stat)(_ENV)
@@ -196,7 +195,7 @@ function _update()
 			if title_fade==1 then
 				--load save data
 				max_dashes,do_timer=dg(1,1),true
-				bg_idx=mid(1,max_dashes,2)
+				bg_idx=max(1,max_dashes)
 				for i,n in pairs(split"ticks,seconds,minutes,deaths") do
 					_ENV[n]=dg(i+1)
 				end
@@ -211,8 +210,7 @@ function _update()
 	end
 end
 -->8
--- [draw loop]
-
+-- [draw]
 function _draw()
 	cls""
 	--title screen
@@ -254,7 +252,7 @@ function _draw()
 				camera(cx+dx,cy+dy)
 				draw_map"6"
 				for _,_ENV in pairs(obj) do
-					(type.draw or stat)(_ENV)
+					(class.draw or stat)(_ENV)
 				end
 			end
 			pal=_pal
@@ -264,16 +262,23 @@ function _draw()
 		--room border draw
 		local dx,dy=room.pw-1,room.ph-1
 		color(split"2,14"[bg_idx or 1])
-		for i=1,16,4 do
-			if (room_exits[roomid][(i+3)\4]==0) line(unpack({0,0,dx,0,0,dy,dx,dy,0,0,0,dy,dx,0,dx,dy},i,i+3))
+		for i=1,4 do
+			if (room_exits[roomid][i]==0) line(unpack(({{0,0,dx,0},{0,dy,dx,dy},{0,0,0,dy},{dx,0,dx,dy}})[i]))
 		end
-		--background
+		--draw layering
+		local pre_draw,post_draw={},{}
+		for _,_ENV in pairs(obj) do
+			local draw_grp=layer<0 and pre_draw or post_draw
+			for i,o in ipairs(draw_grp) do
+				if (layer<o.layer) add(draw_grp,_ENV,i) draw_grp=nil break
+			end
+			add(draw_grp,_ENV)
+		end
+		--draw world
 		draw_map"4"
-		draw_obj"0"
-		--foreground
+		draw_obj(pre_draw)
 		draw_map"2"
-		draw_obj"1"
-		draw_obj"2"
+		draw_obj(post_draw)
 		--death particles
 		if (death) set_hairpal(death.dashes,true)
 		foreach(death_parts,function(_ENV)
@@ -305,8 +310,8 @@ function _draw()
 	if debug%2==1 then
 		for _ENV in all(obj) do
 			if hitbox then
-				local dx,dy=x+hitbox.x,y+hitbox.y
-				rect(dx,dy,dx+hitbox.dx,dy+hitbox.dy,hitbox.col)
+				local dx,dy=x+hitbox[1],y+hitbox[2]
+				rect(dx,dy,dx+hitbox[3],dy+hitbox[4],hitbox[5])
 			end
 		end
 	end
@@ -317,27 +322,27 @@ function _draw()
 	if ui_timer!=0 then
 		--timer & ui outline
 		draw_timer(3,3)
-		rectfill(unsplit"2,9,8,26,0")
-		--icons & text
-		set_hairpal(max_dashes)
-		?"\#0"..split"tRUESKIP,gEMSKIP,mULTI-dASH"[min(3,max_dashes+1)].."\n\f7"..deaths.."\n"..#got_berries,unsplit"9,9,8"
-		sspr(unsplit"0,0,5,5,3,9,5,5")
-		pal""
 		--print sprites via binary
-		?"\^@63c10003\16f\22\^@64010003`aa\^@64410003\208\208\208\^@64810003`ff\^@64c10003\16\221\29"
-		?"\^@654100030;\187\^@65810003 \136(\^@65c10003\128\137\152\^@66010003\128\152\136\^@66410003\16\130\18"
+		?"\f0\+kh|\+ci|\^@62810003\0\0\0\^@62c100030;\187\^@63010003 \136(\^@63410003\128\137\152\^@63810003\128\152\136\^@63c10003\16\130\18\^@64010003\0\0\0\0"
+		?"\+ne|\+ci|\^@628a0003\0\0\0\^@62ca0003af\*\^@630a0003\22\22\^\^@634a0003\r\r\r\^@638a0003ff\^\^@63ca0003\209\221\*\^@640a0003\0\0\0\0"
+		set_hairpal(max_dashes)
+		pal(15,0)
+		sspr(unsplit"0,0,7,7,48,2,7,7")
+		pal""
+		?"\#0\f7"..sub(#got_berries.."\fd-",1,4),10,11
+		?"\#0\f7"..sub(deaths.."\fd------",1,9),27,11
 		--title
 		local title=room.title!=0 and room.title or ""
 		local dx=?title,0,-64
 		?"\#0"..title,65-dx*.5,61,6
 	end
 	--practice mode ui
-	
 	if roomid and do_practice then
-		draw_prac_modules(hud_top,ui_timer!=0 and -48 or -2,-2)
+		draw_prac_modules(hud_top,ui_timer!=0 and -56 or -2,-2)
 		draw_prac_modules(hud_bottom,-2,-113)
 	end
 	--debug
+	camera()
 	if debug>=2 then
 		?"\#0mem: "..0.0488*stat"0".."%",1,1,8
 		?"\#0cpu: "..100*stat"1".."%"
@@ -345,9 +350,9 @@ function _draw()
 end
 
 --draw functions
-function draw_obj(_layer)
-	for _ENV in all(obj) do
-		(layer==_layer and class.draw or stat)(_ENV)
+function draw_obj(tbl)
+	for _,_ENV in ipairs(tbl) do
+		(class.draw or stat)(_ENV)
 	end
 end
 
@@ -374,24 +379,23 @@ function zoom()
 	pal()
 end
 -->8
--- [player class]
-
+-- [player]
 new_class("player",
 	function(_ENV)--init
-		hitbox,dashes,_g.plr,xv,yv,dash_frms,dash_effect,coy_frms,jbfr,dbfr=hbox"1,3,5,4,7",max_dashes,_ENV,unsplit"0,0,0,0,0,0,0,0,0"
+		hitbox,dashes,_g.plr,xv,yv,dash_frms,dash_effect,coy_frms,jbfr,dbfr=split"1,3,5,4,7",max_dashes,_ENV,unsplit"0,0,0,0,0,0,0,0,0"
 		create_hair(_ENV)
 	end,
 	function(_ENV)--update
 		--movement & hair
-		move_obj(_ENV,xv,yv)
+		move_obj(_ENV,xv,yv,0,0)
 		update_hair(_ENV)
 		--input buffers
 		jbfr,dbfr=btn"4" and not p_jump and 4 or max(jbfr-1),btn"5" and not p_dash and 4 or max(dbfr-1)
 		p_jump,p_dash=btn"4",btn"5"
 		if (pause_plr) return
 		--spike death
-		local tx,ty=x+hitbox.x,y+hitbox.y
-		local dx,dy=tx+hitbox.dx,ty+hitbox.dy
+		local tx,ty=x+hitbox[1],y+hitbox[2]
+		local dx,dy=tx+hitbox[3],ty+hitbox[4]
 		local hits=build_tbl("79,95,111,127",dy%8>=6 and yv>=0,ty%8<=2 and yv<=0,dx%8>=6 and xv>=0,tx%8<=2 and xv<=0)
 		for ty=max(ty\8),min(room.dy,dy\8) do
 			for tx=max(tx\8),min(room.dx,dx\8) do
@@ -402,7 +406,7 @@ new_class("player",
 		if (y>edge_val"dy"+9) kill_plr() return
 		--grace/dash refresh & anims | tsp = torso, lsp = legs
 		coy_frms=max(coy_frms-1)
-		local grounded=get_grounded(_ENV)
+		local grounded=grounded(_ENV)
 		if grounded then
 			coy_frms,tsp,lsp=6,2-v_inp,abs(xv)>.25 and ticks\2%4 or v_inp==-1 and 2
 			if (dashes<max_dashes) dashes=max_dashes psfx"54"
@@ -486,7 +490,7 @@ new_class("player",
 			end
 		end
 		--room borders & transitions | for non-connected rooms, disable the corresponding lines
-		local exits,l,r,last=room_exits[roomid],-hitbox.x,edge_val"dx",room.y
+		local exits,l,r,last=room_exits[roomid],-hitbox[1],edge_val"dx",room.y
 		local exit=exits[x>63 and 4 or 3]
 		--horizontal
 		if exit!=0 and (x<l or x>r) then
@@ -503,7 +507,7 @@ new_class("player",
 		end
 		--vertical
 		exits=room_exits[roomid]
-		local u,d,last,exit=-1-hitbox.y,edge_val"dy"-1,room.x,exits[y>63 and 2 or 1]
+		local u,d,last,exit=-1-hitbox[2],edge_val"dy"-1,room.x,exits[y>63 and 2 or 1]
 		if exit!=0 and (y<u or y>d) then
 			load_room(exit)
 			if plr and connected_rooms then
@@ -533,9 +537,9 @@ new_class("player",
 	end,
 	function(_ENV)--draw
 		--clamp x, skip for spawner
-		if hitbox then
+		if plr then
 			local exits=room_exits[roomid]
-			local cx=mid(-hitbox.x,x,edge_val"dx")
+			local cx=mid(-hitbox[1],x,edge_val"dx")
 			if (cx!=x) x,xv=cx,0
 		end
 		--draw hair
@@ -588,13 +592,19 @@ function update_hair(_ENV)
 	end
 end
 
-function edge_val(axis)
-	return (room[axis]*8+7)-plr.hitbox[sub(axis,-1)]-plr.hitbox[axis]
+--misc functions
+function dash_refill(val,lo)
+	plr.dashes=mid(lo,plr.dashes+val,max(plr.dashes,max_dashes))
 end
 
-function get_grounded(_ENV)
+function edge_val(axis)
+	local off=tonum(axis=="dy")
+	return (room[axis]*8+7)-plr.hitbox[1+off]-plr.hitbox[3+off]
+end
+
+function grounded(_ENV)
 	y+=1
-	local grounded=tflag(_ENV,0,0,0) or bottom(_ENV)%8==0 and tflag(_ENV,0,hitbox.dy,3) or scol(_ENV)
+	local grounded=tflag(_ENV,0,0,0) or bottom(_ENV)%8==0 and tflag(_ENV,0,hitbox[4],3) or scol(_ENV)
 	y-=1
 	return grounded
 end
@@ -613,7 +623,8 @@ end
 
 function transition()
 	create_hair(plr)
-	entrydata,camrx,camry=tbl_copy(plr),cam_center(plr)
+	cam_center(plr,true)
+	entrydata=tbl_copy(plr)
 end
 -->8
 -- [objects]
@@ -623,7 +634,7 @@ new_class("berry",
 	function(_ENV)--init
 		--delete self if collected
 		berry_id=roomid..x..y
-		collected,hitbox,layer,base_y,yv,t=got_berries[berry_id],hbox"0,0,7,7,11","2",y,0,0
+		collected,base_y,layer,yv,t=got_berries[berry_id],y,2,0,0
 	end,
 	function(_ENV)--update
 		move_axis(_ENV,"y",yv,1,true)
@@ -634,16 +645,15 @@ new_class("berry",
 				add(got_berries,"")
 			end
 			sfx"13"
-			plr.dashes=max(plr.dashes,max(max_dashes,1))
-			init_obj(lifeup,plr.x-4,plr.y-4,"2",collected and 2 or 14)
+			dash_refill(2,1)
+			init_obj(lifeup,plr.x-4,plr.y-4,2,collected and 2 or 14)
 			del_obj(_ENV)
 		end
 		--float
 		t+=.025
 		if tile==35 then
-			yv=flee and appr(yv,-3.5,.25) or sin(t<<1)>>1
+			yv,sp=flee and appr(yv,-3.5,.25) or sin(t<<1)>>1,yv>0 and 16 or 17
 			if (not flee and plr and plr.dash_frms!=0) flee=true sfx"14"
-			sp=yv>0 and 16 or 17
 		else
 			local last_y=y
 			y=base_y+sin(t)*2.5
@@ -664,7 +674,7 @@ new_class("berry",
 
 new_class("balloon",
 	function(_ENV)--init
-		hitbox,base_y,delay,t=hbox"-1,-1,9,9,11",y,0,rnd()
+		hitbox,base_y,delay,t=split"-1,-1,9,9,11",y,0,rnd()
 	end,
 	function(_ENV)--update
 		t+=.01
@@ -672,7 +682,8 @@ new_class("balloon",
 			y=base_y+sin(t)*2.5
 			if pcol(_ENV) and plr.dashes<max_dashes then
 				sfx"6"
-				plr.dashes,delay=max_dashes,60
+				dash_refill"2"
+				delay=60
 				init_smoke(_ENV)
 			end
 		else
@@ -682,15 +693,15 @@ new_class("balloon",
 	function(_ENV)--draw
 		if delay==0 then
 			spr(tile,x,y)
-			sspr(48+2*(t\.125)%8,16,2,8,x+3,y+7)
+			for i=7,13 do
+				pset(x+4+sin(t-i*.05<<1),y+i,6)
+			end
 		end
 	end
 )
 
 new_class("_key",
-	function(_ENV)--init
-		hitbox=hbox"0,0,7,7,11"
-	end,
+	function(_ENV)end,--init
 	function(_ENV)--update
 		if pcol(_ENV) then
 			sfx"23"
@@ -708,19 +719,19 @@ new_class("_key",
 
 new_class("orb",
 	function(_ENV)--init
-		hitbox,base_y=hbox"-1,-1,9,9,11",y-10
+		hitbox,base_y=split"-1,-1,9,9,11",y-10
 	end,
 	function(_ENV)--update
 		y+=base_y+sin(ticks*.025)*1.5-y>>2
 		if pcol(_ENV) then
 			sfx"51"
 			music(unsplit"10,0,7")
-			_g.screenshake,_g.impact_frms,_g.max_dashes,plr.dashes=unsplit"4,4,2,2"
+			_g.screenshake,_g.impact_frms,_g.max_dashes,plr.dashes=4,4,tile,tile
 			del_obj(_ENV)
 		end
 	end,
 	function(_ENV)--draw
-		set_hairpal(2,true)
+		set_hairpal(tile,true)
 		spr(8,x,y)
 		pal()
 		local t=ticks*.01
@@ -736,19 +747,19 @@ new_class("berry_block",
 		solid=true
 	end,
 	function(_ENV)--update
-		hitbox=hbox"-1,-1,17,17"
+		hitbox=split"-1,-1,17,17"
 		if pcol(_ENV) and plr.dash_effect>=1 then
 			sfx"16"
-			--affect player
-			plr.xv,plr.yv=sign(plr.xv)*-1.5,-1.5
-			plr.dash_frms=0
-			--spawn berry
+			--berry
 			psfx(16,20)
 			if (tile==39) init_obj(berry,x+4,y+4)
 			init_smoke(_ENV,4,4)
 			del_obj(_ENV)
+			--affect player
+			local _ENV=plr
+			xv,yv,dash_frms=sign(xv)*-1.5,-1.5,0
 		end
-		hitbox=hbox"0,0,15,15,12"
+		hitbox=split"0,0,15,15,12"
 	end,
 	function(_ENV)--draw
 		spr(39,x,y,1,2)
@@ -758,30 +769,25 @@ new_class("berry_block",
 
 new_class("big_chest",
 	function(_ENV)--init
-		hitbox,particles,delay=hbox"0,15,15,0,12",{},0
+		hitbox,particles,delay=split"0,15,15,0,12",{},0
 	end,
 	function(_ENV)--update
-		if pcol(_ENV) and get_grounded(plr) then
+		if pcol(_ENV) and grounded(plr) then
 			music"-1"
 			sfx"37"
 			plr.xflip,_g.pause_plr,delay,hitbox=plr.x>x+4,true,59
 			for i=0,7 do
-				add(particles,{
-					x=x+1+rnd"14",
-					y=y-rnd"8",
-					yv=rnd"2"-3,
-					h=7+rnd"8"
-				})
+				add(particles,build_tbl("x,y,yv,h",x+1+rnd"14",y-rnd"8",rnd"1"-2,7+rnd"8"))
 			end
 			local _ENV=plr
-			xv,yv,tsp,lsp=unsplit"0,0,3,8"
+			xv,yv,tsp,lsp=unsplit"0,0,3"
 		elseif delay>0 then
 			delay-=1
 			if delay>0 then
 				_g.screenshake,_g.bg_idx=2
 			else
 				_g.bg_idx,_g.pause_plr,particles=2
-				init_obj(orb,x+4,y+4,"1")
+				init_obj(orb,x+4,y+4,2,3-tile\28)
 			end
 		end
 	end,
@@ -824,17 +830,17 @@ new_class("chest",
 
 new_class("cloud",
 	function(_ENV)--init
-		hitbox,solid,layer,xv=hbox"0,0,15,0,12",true,"0",tile==52 and .65 or -.65
+		hitbox,solid,layer,xv=split"0,0,15,0,12",true,-1,tile==52 and .65 or -.65
 	end,
 	function(_ENV)--update
 		--move & check tangibility
-		move_obj(_ENV,xv,0,1,1,true)
+		move_axis(_ENV,"x",xv,1,true)
 		solid,x=bottom(plr)<y,(x+15)%(room.pw+15)-15
 		--move player if solid
 		y-=1
 		local hit=pcol(_ENV)
 		y+=1
-		if (hit) move_axis(plr,"x",x-last,1)
+		if (hit) move_axis(plr,"x",x-last)
 		last=x
 	end,
 	function(_ENV)--draw
@@ -844,7 +850,7 @@ new_class("cloud",
 
 new_class("crumble",
 	function(_ENV)--init
-		hitbox,solid,delay=hbox"0,0,7,7,12",true,0
+		hitbox,solid,delay=split"0,0,7,7,12",true,0
 	end,
 	function(_ENV)--update
 		if delay!=0 then
@@ -861,18 +867,18 @@ new_class("crumble",
 			end
 		else
 			--check for player
-			hitbox=hbox"-1,0,9,7"
+			hitbox=split"-1,0,9,7"
 			local hit=pcol(_ENV)
-			hitbox=hbox"0,-1,7,7"
+			hitbox=split"0,-1,7,7"
 			if hit or pcol(_ENV) then
 				delay=15
 				--break nearby springs
 				local o=_ENV
 				for _ENV in all(obj) do
-					if (class==spring and delay==0 and x+hdir*8==o.x and y+vdir*8==o.y) delay=15
+					if (class==spring and delay==0 and x+hdir*8==o.x and y+vdir*8==o.y) delay=16
 				end
 			end
-			hitbox=hbox"0,0,7,7,12"
+			hitbox=split"0,0,7,7,12"
 		end
 	end,
 	function(_ENV)--draw
@@ -889,7 +895,7 @@ new_class("crumble",
 
 new_class("flag",
 	function(_ENV)--init
-		hitbox=hbox"5,0,7,7,12"
+		hitbox=split"5,0,7,7,12"
 	end,
 	nil,--update
 	function(_ENV)--draw
@@ -912,10 +918,10 @@ new_class("flag",
 
 new_class("message",
 	function(_ENV)--init
-		hitbox=hbox"0,15,15,0,12"
+		hitbox=split"0,15,15,0,12"
 	end,
-	nil,
-	function(_ENV)--init
+	nil,--update
+	function(_ENV)--draw
 		--right side
 		spr(7,x+8,y,1,2,true)
 		--text
@@ -930,7 +936,7 @@ new_class("message",
 
 new_class("spring",
 	function(_ENV)--init
-		hitbox,layer,delta,delay=hbox"0,0,7,7,12","0",0,0
+		hitbox,layer,delta,delay=split"0,0,7,7,12",-1,0,0
 		--get spring dir
 		local h,d=tile-49,1
 		for a=-1,1,2 do
@@ -947,15 +953,16 @@ new_class("spring",
 		if (state) return
 		--check for player
 		if delta<1 and pcol(_ENV) then
-			_g.screenshake,plr.dashes,delta=1,max(plr.dashes,max_dashes),4
+			_g.screenshake,delta=1,4
+			dash_refill"2"
 			sfx"8"
 			--bounce player
 			if hdir==0 then
-				move_axis(plr,"y",y-vdir*4-plr.y,1)
+				move_axis(plr,"y",y-vdir*4-plr.y)
 				plr.xv*=.2
 				plr.yv=vdir*-3
 			else
-				move_axis(plr,"x",x-hdir*4-plr.x,1)
+				move_axis(plr,"x",x-hdir*4-plr.x)
 				plr.xv,plr.yv=hdir*-3,-1.5
 			end
 			--break nearby fall_floors
@@ -1009,24 +1016,33 @@ new_class("plr_spawn",
 		if (connected_rooms and plr) del_obj(_ENV) return
 		--self init
 		sfx"4"
-		dashes,targ_y,layer,y,yv,lsp,_g.plr=max_dashes,y,"2",mid(y+12,camy+128,room.dy+1<<3),-4,0
-		_g.camrx,_g.camry=cam_center(_ENV)
+		dashes,targ_y,y,layer,yv,state=max_dashes,y,mid(y+12,camy+128,room.dy+1<<3),3,-4,0
 		create_hair(_ENV)
+		cam_center(_ENV,true)
 	end,
 	function(_ENV)--update
-		y+=yv
+		move_axis(_ENV,"y",yv,1,true)
 		cam_center(_ENV)
-		if y<targ_y+12 then
+		if state==1 then
 			yv+=.5
-			if y>=targ_y and yv>=0 then
-				psfx"5"
-				_g.screenshake=4
-				if (checkpoint) _g.rticks=_rticks sfx"35"
-				init_obj(player,x,targ_y).hair=hair
+			if yv>0 then
+				delay-=1
+				yv*=tonum(delay<0)
+				if y>targ_y then
+					sfx"5"
+					y,yv,delay,_g.screenshake,state=targ_y,unsplit"0,6,4"
+					init_smoke(_ENV)
+				end
+			end
+		elseif not state then
+			delay-=1
+			if delay==0 then
 				del_obj(_ENV)
+				init_obj(player,x,y).hair=hair
 			end
 		end
-		tsp=yv>=.25 and 1 or yv<=-.25 and 3 or 2
+		if (state==0 and y<targ_y+16) state,delay=1,3
+		tsp,lsp=yv>=.25 and 1 or yv<=-.25 and 3 or 2,state and 0
 		update_hair(_ENV)
 	end,
 	player.draw--draw
@@ -1034,14 +1050,16 @@ new_class("plr_spawn",
 
 --spikes
 for i,dir in pairs(split"up,down,left,right") do
-	new_class(dir.."spike",function(_ENV) hitbox=hbox(split("0,6,7,1,8◆0,0,7,2,8◆6,0,1,7,8◆0,0,2,7,8","◆")[i]) end)
+	new_class(dir.."spike",function(_ENV)
+		hitbox=split(split("0,6,7,1,8◆0,0,7,2,8◆6,0,1,7,8◆0,0,2,7,8","◆")[i])
+	end)
 end
 
 --object functions
 function init_obj(_class,_x,_y,_layer,_tile)
 	local o=setmetatable({},{__index=_ENV})
 	do local _ENV=o
-		class,x,y,rem_x,rem_y,layer,tile=_class,_x,_y,0,0,_layer or "1",_tile
+		class,hitbox,x,y,rem_x,rem_y,layer,tile=_class,split"0,0,7,7,11",_x,_y,0,0,_layer or 1,_tile
 	end
 	add(obj,o)
 	_class.init(o)
@@ -1054,10 +1072,6 @@ function del_obj(o)
 	del(solids,o)
 end
 
-function hbox(s)
-	return build_tbl("x,y,dx,dy,col",unsplit(s))
-end
-
 function init_smoke(_ENV,xo,yo)
 	init_obj(smoke,x+(xo or 0),y+(yo or 0))
 end
@@ -1066,8 +1080,8 @@ end
 function col(_ENV,other)
 	local ohb=other and other.hitbox
 	if hitbox and ohb then
-		local dx,dy=other.x+ohb.x-x-hitbox.x,other.y+ohb.y-y-hitbox.y
-		return dx<=hitbox.dx and -dx<=ohb.dx and dy<=hitbox.dy and -dy<=ohb.dy and other
+		local dx,dy=other.x+ohb[1]-x-hitbox[1],other.y+ohb[2]-y-hitbox[2]
+		return dx<=hitbox[3] and -dx<=ohb[3] and dy<=hitbox[4] and -dy<=ohb[4] and other
 	end
 end
 
@@ -1083,8 +1097,8 @@ function scol(self)
 end
 
 function move_obj(o,xv,yv,xstart,ystart,noclip)
-	move_axis(o,"x",xv,xstart or 0,noclip)
-	move_axis(o,"y",yv,ystart or 0,noclip)
+	move_axis(o,"x",xv,xstart or 1,noclip)
+	move_axis(o,"y",yv,ystart or 1,noclip)
 end
 
 --axis IS "x" OR "y"
@@ -1100,9 +1114,9 @@ function move_axis(_ENV,axis,amount,start,noclip)
 		if noclip then
 			_ENV[axis]+=step*(abs(amount)+1-start)
 		else
-			for i=start,abs(amount) do
+			for i=start or 1,abs(amount) do
 				_ENV[axis]+=step
-				if tflag(_ENV,0,0,0) or axis=="y" and step==1 and bottom(_ENV)%8==0 and tflag(_ENV,0,hitbox.dy,3) or scol(_ENV) then
+				if tflag(_ENV,0,0,0) or axis=="y" and step==1 and bottom(_ENV)%8==0 and tflag(_ENV,0,hitbox[4],3) or scol(_ENV) then
 					_ENV[axis]-=step
 					_ENV[axis.."v"],_ENV[rem]=0,0
 					return
@@ -1114,10 +1128,10 @@ end
 
 --hITBOX TOUCHING TILE W/flag?
 function tflag(_ENV,xo,yo,flag)
-	xo+=x+hitbox.x
-	yo+=y+hitbox.y
-	for ty=max(yo\8),min(room.dy,(yo+hitbox.dy)\8) do
-		for tx=max(xo\8),min(room.dx,(xo+hitbox.dx)\8) do
+	xo+=x+hitbox[1]
+	yo+=y+hitbox[2]
+	for tx=max(xo\8),min(room.dx,(xo+hitbox[3])\8) do
+		for ty=max(yo\8),min(room.dy,(yo+hitbox[4])\8) do
 			if (tfget(tx,ty,flag)) return true
 		end
 	end
@@ -1128,16 +1142,17 @@ function tfget(tx,ty,flag)
 	return fget(tile_at(tx,ty),flag)
 end
 
---bOTTOM y BASED ON HITBOX
-function bottom(_ENV)
-	return _ENV and y+hitbox.y+hitbox.dy or 0
+--dIRECTIONAL HITBOX FUNCTIONS
+for i,n in pairs(split"top,bottom,left,right") do
+	_ENV[n]=function(_ENV)
+		return _ENV and _ENV[split"y,y,x,x"[i]]+hitbox[split"2,2,1,1"[i]]+(1-i%2)*hitbox[split"4,4,3,3"[i]] or 0
+	end
 end
 
 --cENTER CAMERA ON OBJECT
-function cam_center(o)
-	local x,y=o.x-59,o.y-59
-	camtx,camty=x,y
-	return x,y
+function cam_center(o,full)
+	camtx,camty=o.x-59,o.y-59
+	if (full) camrx,camry=camtx,camty
 end
 -->8
 -- [metadata]
@@ -1175,7 +1190,7 @@ foreach(split([[
 7,message
 16,berry
 18,_key
-22,balloon
+21,balloon
 24,chest
 35,berry
 39,berry_block
@@ -1186,6 +1201,7 @@ foreach(split([[
 51,cloud
 52,cloud
 55,berry_block
+56,big_chest
 79,upspike
 88,flag
 95,downspike
@@ -1223,7 +1239,7 @@ function load_room(id,forceload)
 			mset(room.x+i\2%w,room.y+i\2\w,"0x"..sub(data,i,i+1))
 		end
 	else
-		reload()
+		reload(unsplit"0x2000,0x2000,0x1000")
 	end
 	--new room
 	if id!=roomid then
@@ -1252,7 +1268,7 @@ function load_room(id,forceload)
 			local tile=tile_at(tx,ty)
 			if tile!=0 then
 				local obj_t=obj_tiles[tile]
-				if (obj_t) init_obj(obj_t,tx<<3,ty<<3,"1",tile)
+				if (obj_t) init_obj(obj_t,tx<<3,ty<<3,1,tile)
 			end
 		end
 	end
@@ -1276,7 +1292,7 @@ end
 -- [practice mode]
 
 hud_top=split"inputs,timer"
-hud_bottom=split"pos,timer,spd,rem"
+hud_bottom=split"pos,spd,rem"
 
 prac_modules,min_rticks={
 	inputs=build_tbl("width,draw",26,function()
@@ -1323,18 +1339,18 @@ end
 --[[additional notes]
 
 hitboxes
-	- {x, y, dx (w-1),dy (h-1)}
+	- {x,y,w-1,h-1}
+	- uSE hitbox[1], NOT hitbox.x
 
 draw layering
-	uSE STRINGS, NOT NUMBERS
-	"0" - bETWEEN BG AND FG TILES
-	"1" - bETWEEN FG TILES & PLAYER
-	"2" - aHEAD OF PLAYER
+	l<0 - bEHIND TILES
+	l<=1 - bEHIND player
+	l>1 - aHEAD OF PLAYER
 
 sprite tags
 	0) sOLIDS
-	1) fOREGROUND TILES
-	2) bACKGROUND TILES
+	1) fG TILES
+	2) bG TILES
 	3) pLATFORMS
 	4) iCE
 	7) sPRING ATTACHABLE & TITLE SCREEN DRAWABLE
@@ -1352,41 +1368,41 @@ madeline sprites
  
 object changes
 	berry
-		- rESPAWN, BLUE IF COLLECTED
-		- 16 IS FOR NORMAL
-		- 35 IS FOR FLYING
+		- rESPAWNS, BLUE IF COLLECTED
+		- 16 FOR NORMAL
+		- 35 FOR FLYING
 	big chest
-		- 40 IS FOR DOUBLE DASH
-		- 56 IS FOR SINGLE DASH
+		- 40 FOR DOUBLE DASH
+		- 56 FOR SINGLE DASH
 	fake wall
 		- 39 SPAWNS A BERRY
 		- 55 SPAWNS NOTHING
 ]]
 __gfx__
-17761000000000000000000000000000000000000000000000000000000000000077770000000000000000000000000000000000000000000000000000000000
-77726000088888800888888008888880088888800000000000000000000000000600006000000000000000000000000000000000000000000000000000000000
-7778700088888888888888888881ff18888888800733330000333300000000007077000700000000000000000000000000007000000000000000000000000000
-6288700088888888888ffff888fffff88ffff8800000007000077000000000007077820700000000000000000000000000077600000000000000000000000000
-16771000888ffff888f1ff1888fffff881ff1f8000000000000000000002eeee7008880700000000000000000000000000777700000000000000000000000000
-0000000088f1ff1088fffff0883333800fffff800000000000000000002eeeee7002820700000000000000000000000006700770000000000000000000000000
-0000000008333300083333000833330000333870007333000033370000eeeeee0600006000000000000000000000000007000060000000000000000000000000
+fffffff0000000000000000000000000000000000000000000000000000000000077770000000000000000000000000000000000000000000000000000000000
+f17761f0088888800888888008888880088888800000000000000000000000000600006000000000000000000000000000000000000000000000000000000000
+f77726f088888888888888888881ff18888888800733330000333300000000007077000700000000000000000000000000007000000000000000000000000000
+f77787f088888888888ffff888fffff88ffff8800000007000077000000000007077820700000000000000000000000000077600000000000000000000000000
+f62887f0888ffff888f1ff1888fffff881ff1f8000000000000000000002eeee7008880700000000000000000000000000777700000000000000000000000000
+f16771f088f1ff1088fffff0883333800fffff800000000000000000002eeeee7002820700000000000000000000000006700770000000000000000000000000
+fffffff008333300083333000833330000333870007333000033370000eeeeee0600006000000000000000000000000007000060000000000000000000000000
 0000000000000000000000000000000000007000000007000070000000e222e200777700000000000000000000000000d000000d000000000000000000000000
-03b31bb00b1313b0000000000000000000000000000000000028880000eeeeee0000000000000000000000000000000c00000000000000000000000000000000
-01b3bb3003b3bbb0000000000000000000000000000000000888882000e22e220000000000d6666000d66666066000d000d6666600d66600d666000000d66666
-0288882002888820aaaa0a0a00aaaa00000aa000000000000878888000eeeeee02888280066666660666666606600c000666666606666660666666d006666666
-0898888008988880a00a9aa900aa9a00000aa000000000000888888000eee22228999898066000660660000006600c0006600000066000d00066666006600000
-0888898008888980a00a9aa900aa9a00000aa000000000000888888000eeeeee89998982dd0000005dddd0005d00c0005dddd00000dd000000dd00005dddd000
-08898880088988809aa90000009a000000099000000000000288888000eeeeee22276222dd000dd0dd000000dd000050dd0000005000dd0005d50000dd000000
-0288882002888820000000000000000000000000000000000088820000e7777728999892ddddddd0dddddd50ddddddd0dddddd50dddddd000dd00000dddddd50
+03b31bb00b1313b0000000000000000000000000002888000000000000eeeeee0000000000000000000000000000000c00000000000000000000000000000000
+01b3bb3003b3bbb0000000000000000000000000088888200000000000e22e220000000000d6666000d66666066000d000d6666600d66600d666000000d66666
+0288882002888820aaaa0a0a00aaaa00000aa000087888800000000000eeeeee02888280066666660666666606600c000666666606666660666666d006666666
+0898888008988880a00a9aa900aa9a00000aa000088888800000000000eee22228999898066000660660000006600c0006600000066000d00066666006600000
+0888898008888980a00a9aa900aa9a00000aa000088888800000000000eeeeee89998982dd0000005dddd0005d00c0005dddd00000dd000000dd00005dddd000
+08898880088988809aa90000009a000000099000028888800000000000eeeeee22276222dd000dd0dd000000dd000050dd0000005000dd0005d50000dd000000
+0288882002888820000000000000000000000000008882000000000000e7777728999892ddddddd0dddddd50ddddddd0dddddd50dddddd000dd00000dddddd50
 0028820000288200000000000000000000000000000000000000000007777777899989820dddd500ddddddd0ddddddd0ddddddd00ddd50000dd00000ddddddd0
-0000000000000000000000000000000000000000000000000d0dd0d0577776670000000000000000000000000000000000000000000000000000000000000000
-0000000000000060000007000007777700000000000000000d0dd0d0777777770049fff700000000000000d00000000000000000000000000d00000000000000
-000000000000000000007770007767700000000600000000600606607777cc7709ff989900000000000000c000000000000000000000000000c0000000000000
-00000000070000000770070007677600000777770000000060060660777ccccc4f9fff770000000000000c00000000000000000000000000000c000070000000
-0600000077700000777700000776600007767677067000006060060677cccccc9ff7f7770000000000600d00000000000000000000000000000c000776000000
-0000000007000000777700700677700006776670077760006060060667cc77ccf9999ff70000000006060100000000000000000000000000000d000677000000
-00000000000000000770000000000000007760000776767006606006777c77ccf999999900000000c000d000000000000000000000000000000010c000600000
-00000000000000000000000000000000000000000067677706606006777cccccf899999900000000d000000000000000000000000000000000000d00000c0000
+00000000000000000000000000000000000000000000000000000000577776670000000000000000000000000000000000000000000000000000000000000000
+00000000000000600000070000077777000000000000000000000000777777770049fff700000000000000d00000000000000000000000000d00000000000000
+000000000000000000007770007767700000000600000000000000007777cc7709ff989900000000000000c000000000000000000000000000c0000000000000
+00000000070000000770070007677600000777770000000000000000777ccccc4f9fff770000000000000c00000000000000000000000000000c000070000000
+0600000077700000777700000776600007767677067000000000000077cccccc9ff7f7770000000000600d00000000000000000000000000000c000776000000
+0000000007000000777700700677700006776670077760000000000067cc77ccf9999ff70000000006060100000000000000000000000000000d000677000000
+00000000000000000770000000000000007760000776767000000000777c77ccf999999900000000c000d000000000000000000000000000000010c000600000
+00000000000000000000000000000000000000000067677700000000777cccccf899999900000000d000000000000000000000000000000000000d00000c0000
 24442442000000000244000000077077700777000000000000000000777cccccffffffff0000000c0000000000000000000000000000000000000000000d0000
 421142102444444204d2505007777777777777700000000000000000677cccccf89898f10000000100000000000000000000000000000000000000000000c000
 411141104d2222d4042205006767677677767776000000000000000067cc7ccc9898f8f1000000d0000000000000000000000000000000000000000000000100
@@ -1485,7 +1501,7 @@ __map__
 000000007c00004d637f006f50424f4f630000005b5d7c4e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 000000005d6c6e5e0000006f60617172730000005b005d7c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 00000000007d5e000000000000007c5e5b0000005b0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-00000000000000000000160000005d005b0000005b0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000000000000000150000005d005b0000005b0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 000000000000000000000000000000005b3131315b0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 0000000000000000000000000000000049494949490000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
