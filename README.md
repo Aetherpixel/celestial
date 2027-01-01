@@ -21,7 +21,7 @@ A modding base for Celeste Classic, coded from scratch.
 > Scrolling level support
 
 ## Info
-Most basic information can be found here. Do note that there is a notes tab with a little more explanation, if need be.
+Most basic information can be found here. Do note that there is a notes tab within the cart that contains a little more explanation. If need help, just ask around in [#mod-dev of the Celeste Classic Discord server!](https://discord.com/invite/9Dm3NCS)
 
 ## Level Table
 Celestial completely overhauls the vanilla loading system, loading levels from strings containing all info about a level. Here's an example of a room from (16,16) to (31,31)
