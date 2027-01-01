@@ -42,9 +42,10 @@ The cart loads Summit from hex, so you can see another example there.
 
 ## Layers
 Like [evercore](https://github.com/CelesteClassic/evercore), the draw layering is fully variable.
-
 > Layer < 0 - Behind tiles
+> 
 > Layer <= 1 - Between tiles & player
+> 
 > Layer > 1 - Ahead of player
 
 ## Documentation
