@@ -18,7 +18,11 @@ A modding base for Celeste Classic, coded from scratch.
 > 
 > Plenty of unused tokens and spritespace
 > 
+> Scrolling camera
+> 
 > Scrolling level support
+> 
+> Zooming
 
 ## Info
 Most basic information can be found here. Do note that there is a notes tab within the cart that contains a little more explanation. If need help, just ask around in [#mod-dev of the Celeste Classic Discord server!](https://discord.com/invite/9Dm3NCS)
